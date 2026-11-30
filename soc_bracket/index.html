@@ -1948,6 +1948,14 @@ function layout(N){
       }
     }
   }
+  if (R >= 3 && kb > 1){ // Final 4 cards: centered between the gold frame around the Championship area and the green Elite 8 line (Echo1, Nov 30)
+    const f0 = slots[R - 1][0], f1 = slots[R - 1][1], gL = Math.min(f0.x, champ.x) - 30, gR = Math.max(f1.x + f1.w, champ.x + champ.w) + 30; // same edges as focalRect()
+    for (let i = 0; i < slots[R - 2].length; i++){
+      const s = slots[R - 2][i], e8 = slots[R - 3][2 * i]; if (!s || !e8) continue;
+      const L = s.side === 'L', green = L ? e8.x + e8.w + cg / 2 + 2.1 : e8.x - cg / 2 - 2.1; // Elite 8 elbow line (outer edge of its 4.2px stroke)
+      s.x = (green + (L ? gL : gR)) / 2 - s.w / 2;
+    }
+  }
   const height = Math.max(...all.map(s => s.y + s.h), third ? third.slots[0].y + third.slots[0].h : 0, prize ? prize.y + prize.h : 0) + pad;
   const labels = [], lw = W + cg - 8, short = lw < 130;
   for (let r = 0; r <= R - 2; r++){
@@ -2103,13 +2111,14 @@ function trailMarkup(L){
   const R = T.rounds.length - 1;
   for (const e of L.edges){
     const id = T.rounds[e.r][e.i];
-    if (!mActive(e.r, par(e.r, e.i))) continue; // schedule: only matches in play right now
+    const f4run = e.r === R - 2 && R >= 3; // Final 4: a light always runs from each card into its Final spot until the match is decided (Echo1, Nov 30)
+    if (!f4run && !mActive(e.r, par(e.r, e.i))) continue; // schedule: only matches in play right now
     if (id === null || T.rounds[e.r + 1][par(e.r, e.i)] !== null) continue; // empty, already decided (won/lost)
     if (e.grp && kidsOf(0, par(0, e.i)).find(k => T.rounds[0][k] !== null) !== e.i) continue; // one light per group
     if (e.r === R - 1 && T.rounds[R][0] !== null) continue;
     // identical for every live entry: the run goes from the card to the junction where its line meets its opponent's
     // (the shared last stretch is left out so two lights never stack into a brighter dot), same timing, all in sync
-    const pts = e.r < R - 1 ? e.pts.slice(0, 3) : e.pts;
+    const pts = e.r < R - 1 && !f4run ? e.pts.slice(0, 3) : e.pts; // Final 4: the whole way into the Final card (both lights meet at the junction in step)
     const len = pts.reduce((a, p, k) => k ? a + Math.abs(p[0] - pts[k - 1][0]) + Math.abs(p[1] - pts[k - 1][1]) : 0, 0);
     const d = 'M' + pts.map(p => p.map(v => Math.round(v * 10) / 10).join(',')).join('L');
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
@@ -2289,7 +2298,7 @@ function f4cdFx(frag, L, R){
     if (s == null || !a || !b || Date.now() >= s) continue;
     const el = document.createElement('div'); el.className = 'f4cd'; el.dataset.end = s; el.dataset.m = m;
     el.setAttribute('role', 'timer'); el.setAttribute('aria-label', 'Match ' + (m + 1) + ' starts in');
-    el.style.left = (a.x + a.w / 2 + (a.side === 'R' ? 18 : -18)) + 'px'; el.style.top = ((a.y + a.h + b.y) / 2) + 'px'; // nudged outward: clear of the gold center frame
+    el.style.left = (a.x + a.w / 2) + 'px'; el.style.top = ((a.y + a.h + b.y) / 2) + 'px'; // centered under its cards
     el.innerHTML = `<i class="cdGlow" aria-hidden="true"></i><span class="cdL">Match ${m + 1}<i aria-hidden="true">\u00b7</i>${F4_AT[m]}</span><span class="cdN"></span><i class="cdBar" aria-hidden="true"></i>`;
     frag.appendChild(el);
   }
