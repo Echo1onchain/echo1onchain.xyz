@@ -834,11 +834,11 @@ body.brand .slot.empty:not(.champ):not(.bye){border:1px solid rgba(var(--npl),.5
 body.brand .slot.empty:not(.champ):not(.bye) .bev{display:none}
 body.brand .slot.empty:not(.champ):not(.bye) .im{box-shadow:none;overflow:hidden}
 body.brand .slot.empty:not(.champ):not(.bye) .im::before{opacity:.2;filter:drop-shadow(0 0 3px rgba(var(--np),.6))}
-body.brand .slot.empty:not(.champ):not(.bye) .im::after{content:"";position:absolute;left:0;right:0;top:0;height:42%;inset:auto 0 auto 0;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(var(--npl),.07) 70%,rgba(var(--npl),.18) 96%,rgba(255,255,255,.55) 99%,transparent);opacity:0;will-change:transform,opacity;animation:holoScan 7s linear var(--sd,0s) infinite}
+body.brand .slot.empty:not(.champ):not(.bye) .im::after{content:"";position:absolute;left:0;right:0;top:0;height:42%;inset:auto 0 auto 0;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(var(--npl),.07) 70%,rgba(var(--npl),.18) 96%,rgba(255,255,255,.55) 99%,transparent);opacity:0;will-change:transform,opacity;animation:holoScan 7s linear var(--sd,var(--ph,0s)) infinite}
 @keyframes holoScan{0%{transform:translateY(-100%);opacity:0}12%{opacity:1}78%{opacity:1}90%,100%{transform:translateY(240%);opacity:0}}
 body.brand .slot.empty:not(.champ):not(.bye) .nm{background:linear-gradient(0deg,rgba(var(--np),.16),rgba(var(--np),.04));border-top:1px solid rgba(var(--npl),.35)}
 body.brand .slot.empty:not(.champ):not(.bye) .nm::before{color:rgba(var(--npl),.85);text-shadow:0 0 6px rgba(var(--np),.8)}
-.slot.empty:not(.champ):not(.bye)::after,body.brand .slot.empty:not(.champ):not(.bye)::after{animation:standby 7s var(--bz,ease-in-out) var(--sd,0s) infinite}
+.slot.empty:not(.champ):not(.bye)::after,body.brand .slot.empty:not(.champ):not(.bye)::after{animation:standby 7s var(--bz,ease-in-out) var(--sd,var(--ph,0s)) infinite} /* every STANDBY seat on the page's shared 7s clock (--ph), all in sync (Echo1, Nov 30) */
 @media (prefers-reduced-motion:reduce){body.brand .slot.empty .im::after{animation:none;opacity:0}}
 
 /* ===== v14: header stats readable ===== */
@@ -2675,7 +2675,7 @@ function slotEl(r, i, g, R, D){
     d.classList.add('empty');
     const bye = r === 0 && T.entries.length > 0;
     const wait = !bye && !g.champ && r > 0 && mtCalc(r - 1, i);
-    if (bye) d.classList.add('bye'); else d.style.setProperty('--sd', (-((r * 1.3 + i * .77) % 3.8)).toFixed(2) + 's');
+    if (bye) d.classList.add('bye'); // STANDBY seats: no per-seat delay, they share #world's --ph clock so they run in sync
     if (wait) d.classList.add('wait');
     d.innerHTML = `<div class="im">${g.champ ? '<span class="q">?</span>' : ''}${wait ? '<span class="waitTag">Waiting<br>for winner</span>' : ''}</div><div class="nm" style="height:${nh}px;font-size:${fs}px">${bye ? 'BYE' : ''}</div><i class="bev"></i>`;
     if (g.champ) champVidIn(d);
