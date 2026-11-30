@@ -1096,6 +1096,20 @@ html,body{background:#05040a}
 #world .cdown .cdBar{display:block;width:78%;height:2px;margin-top:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(138,44,255,.8) 18%,#fed700 50%,rgba(138,44,255,.8) 82%,transparent);box-shadow:0 0 10px rgba(254,215,0,.45)}
 @keyframes cdBreath{0%,100%{opacity:.45;transform:translate(-50%,-50%) scale(.94)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.02)}}
 @media (prefers-reduced-motion:reduce){#world .cdown .cdGlow{animation:none;opacity:.7}}
+/* Final 4 match countdowns: the main countdown's gold style, scaled down to sit between a match's two cards */
+#world .f4cd{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none;z-index:3;white-space:nowrap}
+#world .f4cd .cdGlow{position:absolute;left:50%;top:58%;width:130%;height:150%;transform:translate(-50%,-50%) scale(.94);border-radius:50%;background:radial-gradient(closest-side,rgba(254,215,0,.22),rgba(254,180,0,.08) 55%,transparent);opacity:.45;will-change:opacity,transform;animation:cdBreath 7s cubic-bezier(.37,0,.63,1) infinite;z-index:-1}
+#world .f4cd .cdL{font:800 9px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.14em;padding-left:.14em;text-transform:uppercase;color:rgba(255,236,170,.88);text-shadow:0 0 8px rgba(254,215,0,.45)}
+#world .f4cd .cdL i{font-style:normal;margin:0 .3em 0 .1em;color:#fed700}
+#world .f4cd .cdN{display:flex;align-items:flex-start;gap:3px}
+#world .f4cd .cdN b{display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:inherit}
+#world .f4cd .cdN em{font:800 20px/1 "JetBrains Mono",ui-monospace,monospace;font-style:normal;letter-spacing:.02em;font-variant-numeric:tabular-nums;
+ background:linear-gradient(180deg,#fff8d6 0%,#ffe27a 45%,#ffc62e 100%);-webkit-background-clip:text;background-clip:text;color:transparent;
+ filter:drop-shadow(0 0 1px rgba(255,246,194,.7)) drop-shadow(0 0 6px rgba(254,215,0,.45))}
+#world .f4cd .cdN small{font:700 7px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.24em;padding-left:.24em;text-transform:uppercase;color:rgba(255,236,170,.7)}
+#world .f4cd .cdN > i{font:800 16px/20px "JetBrains Mono",ui-monospace,monospace;font-style:normal;color:#fed700;opacity:.75;text-shadow:0 0 6px rgba(254,215,0,.6)}
+#world .f4cd .cdBar{display:block;width:78%;height:1px;margin-top:1px;border-radius:1px;background:linear-gradient(90deg,transparent,rgba(138,44,255,.8) 18%,#fed700 50%,rgba(138,44,255,.8) 82%,transparent);box-shadow:0 0 6px rgba(254,215,0,.45)}
+@media (prefers-reduced-motion:reduce){#world .f4cd .cdGlow{animation:none;opacity:.7}}
 /* countdown done: LET'S RUMBLE in the same gold digit style (the 7s breathing glow behind it stays) */
 #world .cdown.done .cdL{display:none}
 #world .cdown.e8wait .cdL{letter-spacing:.2em;padding-left:.2em}
@@ -2004,8 +2018,9 @@ function focalRect(L){
 }
 /* ---------- time-based lighting (schedule on). ET is EST (UTC-5) on every date, so 8:00 AM ET = 13:00 UTC ----------
    Battle Royale: Group A Tue 11/17 8 AM, B 9 AM ... H 3 PM; Group I Thu 11/19 8 AM ... P 3 PM.
-   Sweet 16 Tue 11/24, Final 4 Tue 12/1: match 1 at 8 AM ET, each next match 1 hour later
+   Sweet 16 Tue 11/24: match 1 at 8 AM ET, each next match 1 hour later
    (Sweet 16 exception: match 7 at 3 PM ET, match 8 at 4 PM ET).
+   Final 4 Tue 12/1: match 1 at 9 AM ET, match 2 at Noon ET.
    Elite 8 Thu 11/26: matches at 9 AM, 11 AM, 1 PM, 3 PM ET.
    Championship Round Thu 12/3: Final 8 AM ET, 3rd place game 9 AM ET. Every match is active for 24 hours. */
 const SCH_H = 3600e3, SCH_DAY = 864e5, schD = (mo, da) => Date.UTC(2026, mo, da, 13);
@@ -2018,6 +2033,7 @@ function matchStart(r, m){
   if (day == null) return null;
   if (r === 2) return day + (2 * m + 1) * SCH_H; // Elite 8 matches at 9 AM, 11 AM, 1 PM, 3 PM ET (Echo1, Nov 26)
   if (r === 1 && m >= 6) return day + (m + 1) * SCH_H; // Sweet 16 match 7 at 3 PM ET, match 8 at 4 PM ET (Echo1, Nov 24)
+  if (r === 3) return day + (m ? 4 : 1) * SCH_H; // Final 4 match 1 at 9 AM ET, match 2 at Noon ET (Echo1, Nov 30)
   return day + m * SCH_H;
 }
 const schedLive = () => !!(T && T.rounds && T.rounds.length) && schedOn(T.rounds[0].length, isG4());
@@ -2211,7 +2227,7 @@ function renderBracket(){
     for (const row of P.rows) for (const l of row.lines) ln(l.t, l.y, l.k + (row.first && l.k === 'lb' ? ' first' : ''), l.k === 'lb' ? 22 : 30);
     frag.appendChild(box);
   }
-  liveFx(w, frag, L, R, LG); mtFx(frag, L, R); pkFx(frag); calcFx(frag, L, R);
+  liveFx(w, frag, L, R, LG); mtFx(frag, L, R); f4cdFx(frag, L, R); pkFx(frag); calcFx(frag, L, R);
   w.appendChild(frag); fitLabels(w);
   $('invite').hidden = T.entries.length > 0;
   w.style.opacity = T.entries.length ? '1' : '.35';
@@ -2227,7 +2243,7 @@ function renderBracket(){
 const CD_END = Date.UTC(2026, 10, 24, 13, 0, 0);
 /* after Sweet 16 match 8 closes (matchStart(1, 7) + 24h = Wed 11/25 4:00 PM ET), count down to Elite 8 Thu 11/26 9:00 AM ET = 14:00 UTC. Let's Rumble returns when this hits zero. */
 const E8_START = Date.UTC(2026, 10, 26, 14, 0, 0);
-/* after Elite 8 match 4 closes (matchStart(2, 3) + 24h = Fri 11/27 3:00 PM ET), count down to Final 4 Tue 12/1 8:00 AM ET = 13:00 UTC (matchStart(3, 0)). Let's Rumble returns when this hits zero. */
+/* after Elite 8 match 4 closes (matchStart(2, 3) + 24h = Fri 11/27 3:00 PM ET), count down to Final 4 Tue 12/1 9:00 AM ET = 14:00 UTC (matchStart(3, 0), Final 4 match 1). Let's Rumble returns when this hits zero. */
 function s16LastClose(){
   const s = (T && T.rounds) ? matchStart(1, 7) : null;
   return (s != null ? s : CD_END + 8 * SCH_H) + SCH_DAY;
@@ -2238,7 +2254,7 @@ function e8LastClose(){
 }
 function f4Start(){
   const s = (T && T.rounds) ? matchStart(3, 0) : null;
-  return s != null ? s : Date.UTC(2026, 11, 1, 13, 0, 0);
+  return s != null ? s : Date.UTC(2026, 11, 1, 14, 0, 0);
 }
 function cdTick(force){
   const n = document.querySelector('#world .cdown .cdN'); if (!n) return;
@@ -2260,7 +2276,36 @@ function cdTick(force){
   if (lab) lab.textContent = waitLab || 'Starts in';
   n.innerHTML = segs.map(([v, u]) => `<b><em>${v}</em><small>${u}</small></b>`).join('<i>:</i>');
 }
-(function cdLoop(){ cdTick(); setTimeout(cdLoop, 1000 - Date.now() % 1000 + 15); })();
+(function cdLoop(){ cdTick(); f4cdTick(); setTimeout(cdLoop, 1000 - Date.now() % 1000 + 15); })();
+/* Final 4 match countdowns (Echo1, Nov 30): Match 1 to Tue 12/1 9:00 AM ET, Match 2 to Noon ET, both from matchStart(3, m).
+   Small copy of the main gold countdown, centered in the gap between the match's two cards. At zero it is removed and the
+   page re-renders, so the existing live treatment (LIVE pill, time-left chip, glow) takes over. */
+const F4_AT = ['9 AM ET', 'Noon ET'];
+const f4cdOn = R => R === 5 && schedLive() && isBrand();
+function f4cdFx(frag, L, R){
+  if (!f4cdOn(R)) return;
+  for (let m = 0; m < 2; m++){
+    const s = matchStart(3, m), a = L.slots[3][2 * m], b = L.slots[3][2 * m + 1];
+    if (s == null || !a || !b || Date.now() >= s) continue;
+    const el = document.createElement('div'); el.className = 'f4cd'; el.dataset.end = s; el.dataset.m = m;
+    el.setAttribute('role', 'timer'); el.setAttribute('aria-label', 'Match ' + (m + 1) + ' starts in');
+    el.style.left = (a.x + a.w / 2 + (a.side === 'R' ? 18 : -18)) + 'px'; el.style.top = ((a.y + a.h + b.y) / 2) + 'px'; // nudged outward: clear of the gold center frame
+    el.innerHTML = `<i class="cdGlow" aria-hidden="true"></i><span class="cdL">Match ${m + 1}<i aria-hidden="true">\u00b7</i>${F4_AT[m]}</span><span class="cdN"></span><i class="cdBar" aria-hidden="true"></i>`;
+    frag.appendChild(el);
+  }
+  setTimeout(() => f4cdTick(true), 0);
+}
+let F4_BUSY = 0;
+function f4cdTick(force){
+  const now = Date.now(); let flip = false;
+  document.querySelectorAll('#world .f4cd[data-end]').forEach(el => {
+    const left = +el.dataset.end - now; if (left <= 0){ flip = true; el.remove(); return; }
+    let t = Math.ceil(left / 1000); const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sec = t % 60, p = v => String(v).padStart(2, '0');
+    const key = p(h) + ':' + p(m) + ':' + p(sec), n = el.querySelector('.cdN'); if (!n || (!force && n.dataset.k === key)) return; n.dataset.k = key;
+    n.innerHTML = [[p(h), 'Hrs'], [p(m), 'Min'], [p(sec), 'Sec']].map(([v, u]) => `<b><em>${v}</em><small>${u}</small></b>`).join('<i>:</i>');
+  });
+  if (flip && geo && !F4_BUSY){ F4_BUSY = 1; renderBracket(); setTimeout(() => { F4_BUSY = 0; }, 1500); } // match started: live treatment takes over
+}
 function seatLabel(r, i){
   const R = T.rounds.length - 1;
   if (r === R){ const id = T.rounds[R][0], k = id === null ? -1 : T.rounds[R - 1].indexOf(id); return 'BullBear ' + (k < 0 ? 1 : k % 2 + 1); }
@@ -2334,6 +2379,7 @@ function mtFx(frag, L, R){ // groups: on the frame's bottom edge (joins the casc
   for (let r = 1; r < R; r++) for (let m = 0; m < T.rounds[r + 1].length; m++){
     const a = L.slots[r][2 * m], b = L.slots[r][2 * m + 1]; if (!a || !b) continue;
     const st = mtState(r, m); if (!st) continue;
+    if (r === 3 && st.k === 'up' && f4cdOn(R)) continue; // Final 4: the gold match countdown between the cards replaces the small "Starts in" chip
     if (r === R - 1) add(st, L.vsPos.x, a.y + a.h + 7); else add(st, b.x + b.w / 2, b.y + b.h + 6);
   }
   if (L.third){ const [a] = L.third.slots; add(mtState('third', 0), L.third.vs.x, a.y + a.h + 8); }
