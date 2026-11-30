@@ -1010,6 +1010,30 @@ html,body{background:#05040a}
 #world .prizes::after{content:"";position:absolute;inset:-2px;border-radius:12px;pointer-events:none;box-shadow:0 0 16px 2px rgba(254,215,0,.55),0 0 40px rgba(254,215,0,.22);opacity:.35;transform:scale(1);will-change:opacity,transform;animation:prGlow 7s var(--bz,cubic-bezier(.37,0,.63,1)) var(--ph,0s) infinite}
 @keyframes prGlow{0%,100%{opacity:.35;transform:scale(1)}50%{opacity:.9;transform:scale(1.012)}}
 @media (prefers-reduced-motion:reduce){#world .prizes::after{animation:none;opacity:.6}}
+/* ===== podium under the prizes: gold 1st (middle), silver 2nd (left), bronze 3rd (right); glows breathe on the shared 7s --ph clock ===== */
+#world .podium{position:absolute;pointer-events:none}
+#world .podium .pdFloor{position:absolute;left:-20px;right:-20px;bottom:-2px;height:2px;border-radius:2px;background:linear-gradient(90deg,transparent,rgba(254,215,0,.75) 22%,#fff6c2 50%,rgba(254,215,0,.75) 78%,transparent);box-shadow:0 0 10px rgba(254,215,0,.55)}
+#world .pdCol{position:absolute;bottom:0;--pc:#fed700;--pcr:254,215,0;--tg:linear-gradient(180deg,#fffbe8 0%,#ffe795 38%,#ffcc3d 72%,#e9a91a 100%)}
+#world .pdCol.p2{--pc:#d3dbe6;--pcr:211,219,230;--tg:linear-gradient(180deg,#ffffff 0%,#eef2f7 38%,#bcc6d3 72%,#8f9aab 100%)}
+#world .pdCol.p3{--pc:#e0914f;--pcr:224,145,79;--tg:linear-gradient(180deg,#ffe6cc 0%,#f4b880 38%,#d4823d 72%,#a65f24 100%)}
+#world .pdStep{position:absolute;left:5px;right:5px;bottom:0;border:2px solid var(--pc);border-bottom:0;border-radius:8px 8px 0 0;background:linear-gradient(180deg,rgba(var(--pcr),.22),rgba(6,8,14,.94) 62%);box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 22px rgba(var(--pcr),.12),0 0 14px rgba(var(--pcr),.32);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#world .pdStep b{display:block;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;line-height:1;letter-spacing:.02em;text-transform:uppercase;background:var(--tg);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 8px rgba(var(--pcr),.55))}
+#world .pdStep span{font-family:"JetBrains Mono",monospace;font-weight:700;letter-spacing:.32em;padding-left:.32em;text-transform:uppercase;color:var(--pc);opacity:.85;line-height:1}
+#world .pdCard{position:absolute;border:2px solid var(--pc);border-radius:8px;background:#05070d;overflow:hidden;box-shadow:0 0 0 1px rgba(var(--pcr),.16),0 0 16px rgba(var(--pcr),.38)}
+#world .pdCol.tbd .pdCard{border-color:rgba(var(--pcr),.6)}
+#world .pdStep::after,#world .pdGlo{content:"";position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;box-shadow:0 0 16px 2px rgba(var(--pcr),.5),0 0 38px rgba(var(--pcr),.2);opacity:.35;transform:scale(1);will-change:opacity,transform;animation:prGlow 7s var(--bz,cubic-bezier(.37,0,.63,1)) var(--ph,0s) infinite}
+#world .pdStep::after{border-bottom-left-radius:0;border-bottom-right-radius:0}
+#world .pdGlo{inset:auto;border-radius:9px}
+#world .pdIm{position:relative;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,rgba(var(--pcr),.14),transparent 70%);font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;color:var(--pc)}
+#world .pdIm img{width:100%;height:100%;object-fit:cover;display:block}
+#world .pdBot{width:62%;height:62%;fill:var(--pc);opacity:.2}
+#world .pdBot .sn{fill:#05070d;opacity:.55}
+#world .pdNm span{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#world .pdNm{display:flex;align-items:center;justify-content:center;padding:0 5px;white-space:nowrap;overflow:hidden;font-family:"Plus Jakarta Sans",sans-serif;font-weight:800;color:#fff;background:linear-gradient(0deg,rgba(2,3,6,.96),rgba(8,10,18,.85));border-top:1px solid rgba(var(--pcr),.35)}
+#world .pdCol.tbd .pdNm{font-family:"JetBrains Mono",monospace;letter-spacing:.3em;padding-left:.3em;color:var(--pc)}
+#world .pdCrown{position:absolute;left:50%;transform:translateX(-50%)}
+#world .pdCrown svg{display:block;width:100%;height:100%;fill:#ffd84a;filter:drop-shadow(0 0 6px rgba(254,215,0,.7))}
+@media (prefers-reduced-motion:reduce){#world .pdStep::after,#world .pdGlo{animation:none;opacity:.6}}
 #world .prizes .hd,body.brand #world .prizes .hd{font-size:19px;letter-spacing:.4em;color:#fed700;text-shadow:0 0 2px rgba(255,246,194,.8),0 0 12px rgba(254,215,0,.75)}
 #world .prizes .lb,body.brand #world .prizes .lb{font-size:16px;letter-spacing:.14em}
 #world .prizes .lb.first,body.brand #world .prizes .lb.first{color:#fed700;text-shadow:0 0 10px rgba(254,215,0,.6)}
@@ -1914,6 +1938,9 @@ function layout(N){
     below = y3 + h3 + 40;
   }
   const prize = prizeLayout(cS, below, cW);
+  let podFree = cW; // podium width: room between the Elite 8 lines (Final 4 layout), else the center column
+  if (R >= 3 && slots[R - 3] && slots[R - 3].length){ const c8 = slots[R - 3], lx8 = Math.max(...c8.filter(s => s.side === 'L').map(s => s.x + s.w)), rx8 = Math.min(...c8.filter(s => s.side !== 'L').map(s => s.x)); if (isFinite(lx8) && isFinite(rx8)) podFree = rx8 - lx8 - cg - 140; }
+  const podium = prize ? podiumLayout(cS + cW / 2, prize.y + prize.h + 50, podFree) : null;
   if (R >= 3){ // Final 4: larger cards, pulled closer toward the center
     const f4w = Math.round(W * 1.32), f4h = f4w + Math.round(f4w * .26) + 6, gap = 24, tChip = 22, inX = 24;
     const cx = cS + cW / 2, fin0 = slots[R - 1] && slots[R - 1][0];
@@ -1925,6 +1952,7 @@ function layout(N){
     if (champ) keep.push(champ);
     if (third) keep.push(...third.slots);
     if (prize) keep.push(prize);
+    if (podium) keep.push(podium);
     if (logo) keep.push(logo, { x: logo.x + logo.w / 2 - 260, y: logo.y + logo.h + 24, w: 520, h: 140 }); // countdown under the logo
     keep.push({ x: champ.x + champ.w / 2 - 110, y: champ.y - 96, w: 220, h: 90 }); // CHAMPION crown tag
     const ov = (a, b, g) => a.x < b.x + b.w + g && a.x + a.w + g > b.x && a.y < b.y + b.h + g && a.y + a.h + g > b.y;
@@ -1957,7 +1985,7 @@ function layout(N){
       s.x = (green + (L ? gL : gR)) / 2 - s.w / 2;
     }
   }
-  const height = Math.max(...all.map(s => s.y + s.h), third ? third.slots[0].y + third.slots[0].h : 0, prize ? prize.y + prize.h : 0) + pad;
+  const height = Math.max(...all.map(s => s.y + s.h), third ? third.slots[0].y + third.slots[0].h : 0, prize ? prize.y + prize.h : 0, podium ? podium.y + podium.h : 0) + pad;
   const labels = [], lw = W + cg - 8, short = lw < 130;
   for (let r = 0; r <= R - 2; r++){
     const cw = r === 0 ? C0 : W, lw0 = r === 0 ? C0 + cg - 8 : lw;
@@ -1994,7 +2022,7 @@ function layout(N){
     edges.push({ r: R - 1, i, pts: [[fx, f.y], [fx, ym], [cx, ym], [cx, yb]] });
   }
   edges.forEach(e => { e.len = Math.ceil(e.pts.reduce((s, p, k) => k ? s + Math.abs(p[0] - e.pts[k - 1][0]) + Math.abs(p[1] - e.pts[k - 1][1]) : 0, 0)); e.d = 'M' + e.pts.map(p => p.map(v => Math.round(v * 10) / 10).join(',')).join('L'); });
-  return { N, R, W, slots, champ, edges, labels, dates, width, height, prize, third, logo, groups, vsPos: { x: cS + Wf + vs / 2 } };
+  return { N, R, W, slots, champ, edges, labels, dates, width, height, prize, podium, third, logo, groups, vsPos: { x: cS + Wf + vs / 2 } };
 }
 const MEAS = document.createElement('canvas').getContext('2d');
 function wrapText(g, text, max){
@@ -2018,6 +2046,48 @@ function prizeLayout(x, y, w){
     rows.push({ first: p === T.prizes[0], lines }); cy += 14;
   });
   return { x, y, w, h: cy - y + 2, rows };
+}
+/* podium under the prize box (Echo1, Nov 30): 2nd left (silver), 1st middle (gold, tallest), 3rd right (bronze).
+   Filled from placeIds(): 1st = Final winner, 2nd = Final loser, 3rd = 3rd Place Match winner (T.third). TBD until set in bracket.json. */
+function podiumLayout(cx, y, free){
+  const n = Math.min(3, T.places | 0); if (n < 2) return null;
+  const w = Math.round(Math.max(300, Math.min(440, free))), k = w / 440, h = Math.round(318 * k);
+  return { x: cx - w / 2, y, w, h, k, n };
+}
+const POD_BOT = '<svg class="pdBot" viewBox="0 0 64 64" aria-hidden="true"><path d="M17 24C9 21 6 13 9 6c2 7 7 10 13 12zM47 24c8-3 11-11 8-18-2 7-7 10-13 12z"/><circle cx="18" cy="27" r="6"/><circle cx="46" cy="27" r="6"/><ellipse cx="32" cy="38" rx="18" ry="17"/><ellipse class="sn" cx="32" cy="46" rx="9" ry="6"/></svg>';
+function podiumEl(P){
+  const ids = placeIds(), k = P.k, box = document.createElement('div'); box.className = 'podium';
+  Object.assign(box.style, { left: P.x + 'px', top: P.y + 'px', width: P.w + 'px', height: P.h + 'px' });
+  const c1 = Math.round(160 * k), c2 = Math.round((P.w - c1) / 2), base = P.h;
+  const cols = [ // [place, x, width, step height, card width, step number size]
+    [2, 0, c2, 92 * k, 92 * k, 42 * k], [1, c2, c1, 124 * k, 112 * k, 54 * k], [3, c2 + c1, P.w - c1 - c2, 68 * k, 92 * k, 36 * k]];
+  const fl = document.createElement('i'); fl.className = 'pdFloor'; box.appendChild(fl);
+  for (const [pl, x, cw, sh, kw, ns] of cols){
+    if (pl > P.n) continue;
+    const id = ids[pl - 1], e = id != null ? byId(id) : null, nh = Math.round(kw * .28), kh = Math.round(kw) + nh;
+    const col = document.createElement('div'); col.className = 'pdCol p' + pl + (e ? ' won' : ' tbd');
+    Object.assign(col.style, { left: x + 'px', width: cw + 'px', height: base + 'px' });
+    const st = document.createElement('div'); st.className = 'pdStep'; st.style.height = Math.round(sh) + 'px';
+    st.innerHTML = `<b style="font-size:${Math.round(ns)}px">${['1st', '2nd', '3rd'][pl - 1]}</b><span style="font-size:${Math.max(10, Math.round(12 * k))}px">Place</span>`;
+    const cd = document.createElement('div'); cd.className = 'pdCard';
+    Object.assign(cd.style, { left: Math.round((cw - kw) / 2) + 'px', width: Math.round(kw) + 'px', height: kh + 'px', bottom: Math.round(sh + 12 * k) + 'px' });
+    const im = document.createElement('div'); im.className = 'pdIm'; im.style.height = Math.round(kw) + 'px';
+    if (e && e.img){ const img = document.createElement('img'); img.src = src(e); img.alt = ''; img.draggable = false; im.appendChild(img); }
+    else if (e){ im.textContent = initials(e.name); im.style.fontSize = Math.round(kw * .34) + 'px'; }
+    else im.innerHTML = POD_BOT;
+    const nm = document.createElement('div'); nm.className = 'pdNm'; nm.style.height = nh + 'px';
+    let fs = Math.max(10, Math.round(nh * .5)); const nt = e ? e.name : 'TBD';
+    if (e){ MEAS.font = `800 ${fs}px "Plus Jakarta Sans", sans-serif`; const fit = Math.round(kw) - 12, mw = MEAS.measureText(nt).width; if (mw > fit) fs = Math.max(8, Math.floor(fs * fit / mw)); } // long names shrink to fit the card
+    const ns2 = document.createElement('span'); ns2.textContent = nt; nm.appendChild(ns2); nm.style.fontSize = fs + 'px'; if (e) cd.title = e.name;
+    cd.append(im, nm);
+    const gl = document.createElement('i'); gl.className = 'pdGlo'; // breathing glow outside the card (the card clips its own overflow)
+    Object.assign(gl.style, { left: (parseFloat(cd.style.left) - 2) + 'px', width: (Math.round(kw) + 4) + 'px', height: (kh + 4) + 'px', bottom: (parseFloat(cd.style.bottom) - 2) + 'px' });
+    col.append(st, gl, cd);
+    if (pl === 1){ const cr = document.createElement('div'); cr.className = 'pdCrown'; Object.assign(cr.style, { width: Math.round(34 * k) + 'px', height: Math.round(26 * k) + 'px', bottom: Math.round(sh + 12 * k + kh + 8 * k) + 'px' });
+      cr.innerHTML = `<svg viewBox="0 0 24 18" aria-hidden="true"><path d="${CROWN}"/></svg>`; col.appendChild(cr); }
+    box.appendChild(col);
+  }
+  return box;
 }
 /* gold frame: no line on its side edges between the two Final 4 bracket lines (the purple bracket line and its light run there alone;
    Echo1, Nov 30). The frame sits in a padded wrapper (room for its glow) masked by an SVG with soft-edged holes, placed from the
@@ -2255,6 +2325,7 @@ function renderBracket(){
     for (const row of P.rows) for (const l of row.lines) ln(l.t, l.y, l.k + (row.first && l.k === 'lb' ? ' first' : ''), l.k === 'lb' ? 22 : 30);
     frag.appendChild(box);
   }
+  if (L.podium) frag.appendChild(podiumEl(L.podium));
   liveFx(w, frag, L, R, LG); mtFx(frag, L, R); f4cdFx(frag, L, R); pkFx(frag); calcFx(frag, L, R);
   w.appendChild(frag); fitLabels(w);
   $('invite').hidden = T.entries.length > 0;
