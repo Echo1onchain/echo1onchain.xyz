@@ -445,6 +445,7 @@ body.brand .halo::before{background:conic-gradient(from 0deg,transparent 0 8%,rg
 body.brand .halo::after{border:2px solid rgba(var(--nwl),.9);box-shadow:0 0 10px rgb(var(--nw)),0 0 26px rgba(var(--nw),.5),inset 0 0 10px rgb(var(--nw)),inset 0 0 24px rgba(var(--nw),.3);animation:ringPulse 4s ease-in-out infinite}
 @keyframes ringPulse{50%{opacity:.7}}
 .focal{display:none}
+.focalGap{position:absolute;pointer-events:none;-webkit-mask-size:100% 100%;mask-size:100% 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat}
 body.brand .focal{display:block;position:absolute;pointer-events:none;border-radius:16px;border:2px solid rgba(var(--nw),.75);background:radial-gradient(ellipse at 50% 40%,rgba(var(--nw),.09),rgba(var(--np),.05) 60%,transparent 80%);box-shadow:0 0 0 1px rgba(var(--nwl),.35),0 0 22px rgba(var(--nw),.55),0 0 60px rgba(var(--nw),.25),inset 0 0 40px rgba(var(--nw),.16);--hc:rgb(var(--nwl));--hl:26px}
 body.brand .prizes{border-color:rgba(var(--nw),.5);box-shadow:0 0 18px -4px rgba(var(--nw),.5);--hc:rgb(var(--nwl))}
 body.brand .prizes .hd,body.brand .prizes .lb.first{color:rgb(var(--nwl));text-shadow:0 0 10px rgb(var(--nw))}
@@ -2018,6 +2019,23 @@ function prizeLayout(x, y, w){
   });
   return { x, y, w, h: cy - y + 2, rows };
 }
+/* gold frame: no line on its side edges between the two Final 4 bracket lines (the purple bracket line and its light run there alone;
+   Echo1, Nov 30). The frame sits in a padded wrapper (room for its glow) masked by an SVG with soft-edged holes, placed from the
+   Final 4 cards' line heights, so it holds at every viewport and fades out at each cut. */
+const FG_PAD = 90;
+function focalGapMask(L, F){
+  const R = L.R, s4 = L.slots[R - 2]; if (R < 3 || !s4 || s4.length !== 4 || s4.some(s => !s)) return null;
+  const W = F.w + 2 * FG_PAD, H = F.h + 2 * FG_PAD, out = 30, inn = 12, ext = 4, sd = 5, cut = [];
+  for (const [t, b, xe, left] of [[s4[0], s4[1], F.x, 1], [s4[2], s4[3], F.x + F.w, 0]]){
+    const y0 = t.cy - ext - F.y + FG_PAD, y1 = b.cy + ext - F.y + FG_PAD, x = (left ? xe - out : xe - inn) - F.x + FG_PAD;
+    cut.push(`<rect x="${x.toFixed(1)}" y="${y0.toFixed(1)}" width="${out + inn}" height="${(y1 - y0).toFixed(1)}"/>`);
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><filter id="b" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="${sd}"/></filter><mask id="m" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#fff"/><g fill="#000" filter="url(#b)">${cut.join('')}</g></mask></defs><rect width="${W}" height="${H}" fill="#000" mask="url(#m)"/></svg>`;
+  const w = document.createElement('div'); w.className = 'focalGap';
+  const u = `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  Object.assign(w.style, { left: (F.x - FG_PAD) + 'px', top: (F.y - FG_PAD) + 'px', width: W + 'px', height: H + 'px', webkitMaskImage: u, maskImage: u });
+  return w;
+}
 function focalRect(L){
   const R = L.R, f0 = L.slots[R - 1][0], f1 = L.slots[R - 1][1], c = L.champ;
   const x0 = Math.min(f0.x, c.x) - 30, x1 = Math.max(f1.x + f1.w, c.x + c.w) + 30, y0 = Math.max(4, c.y - 96);
@@ -2178,7 +2196,8 @@ function renderBracket(){
   }
   w.insertAdjacentHTML('beforeend', `<svg width="${L.width}" height="${L.height}" viewBox="0 0 ${L.width} ${L.height}"><defs><filter id="gl" filterUnits="userSpaceOnUse" x="0" y="0" width="${L.width}" height="${L.height}"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${neon ? `<g class="nb nb1">${base}</g><g class="nb nb2">${base}</g>` : ''}<g class="base">${base}</g>${neon ? `<g class="nw nw0">${win}</g><g class="nw nw1">${win}</g><g class="nw nw2">${win}</g>` : ''}<g class="win"${neon ? '' : ' filter="url(#gl)"'}>${win}</g>${neon ? `<g class="nw nw3">${win}</g>` : ''}<g class="flowdots">${dots}</g>${trail ? `<g class="trail">${trail}</g>` : ''}</svg>`);
   const frag = document.createDocumentFragment();
-  if (neon){ const F = focalRect(L), fo = document.createElement('div'); fo.className = 'focal hudc'; Object.assign(fo.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h + 'px' }); frag.appendChild(fo); }
+  if (neon){ const F = focalRect(L), fo = document.createElement('div'); fo.className = 'focal hudc'; Object.assign(fo.style, { left: F.x + 'px', top: F.y + 'px', width: F.w + 'px', height: F.h + 'px' });
+    const gap = focalGapMask(L, F); if (gap){ gap.appendChild(fo); fo.style.left = fo.style.top = FG_PAD + 'px'; frag.appendChild(gap); } else frag.appendChild(fo); }
   if (neon && L.logo){ const bl = document.createElement('a'); bl.className = 'bLogo'; bl.href = 'https://x.com/solonchainx'; bl.target = '_blank'; bl.rel = 'noopener'; bl.setAttribute('aria-label', 'SolOnChain on X'); bl.draggable = false; bl.addEventListener('click', ev => { if (panMoved) ev.preventDefault(); }); Object.assign(bl.style, { left: L.logo.x + 'px', top: L.logo.y + 'px', width: L.logo.w + 'px', height: L.logo.h + 'px' });
     const G = L.logo, sx = G.w / 2 - 71.5 * G.sw / 148, wy = G.sh + G.gap, uw = 350 * G.k, uh = 68 * G.k;
     bl.className = 'bLogo stack';
