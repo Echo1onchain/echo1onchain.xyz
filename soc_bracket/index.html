@@ -2378,7 +2378,7 @@ function f4Start(){
   return s != null ? s : Date.UTC(2026, 11, 1, 14, 0, 0);
 }
 /* Championship (Echo1, Dec 2): after Final 4 match 2 closes, count down to Thu 12/3 9:00 AM ET = 14:00 UTC (fixed moment, same in every timezone). Shows NOW LIVE at zero. */
-const CH_START = Date.UTC(2026, 11, 3, 14, 0, 0);
+const CH_START = Date.UTC(2026, 11, 3, 15, 0, 0);
 function f4LastClose(){
   const s = (T && T.rounds) ? matchStart(3, 1) : null;
   return (s != null ? s : Date.UTC(2026, 11, 1, 17, 0, 0)) + SCH_DAY;
