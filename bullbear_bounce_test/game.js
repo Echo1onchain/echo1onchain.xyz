@@ -124,6 +124,7 @@
   const lbClose = document.getElementById("lb-close");
   let lbOpen = false;
   let lastRun = null;
+  let runTag = "";
   const TOP_KEY = "bullbear_bounce_v2_top10";
   const SHARE_URL = "https://echo1onchain.xyz/bullbear_bounce_test/";
   const HOME_URL = "https://www.bullbeargames.com/"; // main BullBear games page (original "Back to Games")
@@ -3026,6 +3027,7 @@
     const score = getScore();
     const isNew = saveBest(score);
     lastRun = addTopScore(score);
+    runTag = isNew ? "NEW BEST" : (lastRun ? "TOP 10" : "");
     showGameOver(score, isNew);
   }
 
@@ -3086,7 +3088,7 @@
     }
     if ((e.code === "Space" || e.code === "Enter") && (uiMode === "start" || uiMode === "gameover")) {
       e.preventDefault();
-      if (howOpen || lbOpen) return;
+      if (howOpen || lbOpen || shareOpen()) return;
       beginFromUi();
       return;
     }
@@ -3274,34 +3276,129 @@
     label(`${coinsN} COINS  ·  ${pups} POWER UPS  ·  MAX COMBO x${combo}`, 78, 428, 24, "#f4f7ff");
     drawBrandStrip(g, 72, 458, 650);
     label("REMASTERED BY GALACTIC GAME LABZ", 78, 594, 18, "#ffd84a");
+    drawWinnerPlate(g, d.handle, d.tag);
   }
   function cardCanvas(sc) { const c = document.createElement("canvas"); c.width = 1200; c.height = 630; drawCard(c.getContext("2d"), sc); return c; }
-  async function shareScore() {
-    // Native share sheet with a score card PNG, or a local PNG download plus the X post intent. Never posts by itself.
-    const score = getScore();
-    const text = `I scored ${score}m in BullBear Bounce. Can you beat it?`;
-    let file = null, blob = null;
+  // Result plate (top of the card): a NEW BEST or TOP 10 tag only when the run earns it, plus the player's X handle when one is set.
+  // With neither a tag nor a handle nothing is drawn. Same plate style as BullBear Christmas Run, in Bounce cyan and gold.
+  function drawWinnerPlate(g, handle, tag) {
+    const h = handle ? "@" + handle : "";
+    if (!h && !tag) return;
+    g.save(); g.textAlign = "left"; g.textBaseline = "alphabetic"; g.lineJoin = "round";
+    g.font = "800 22px Orbitron,sans-serif"; const tw = tag ? g.measureText(tag).width : 0;
+    let nw = 0; if (h) { g.font = "38px 'Lilita One',sans-serif"; nw = g.measureText(h).width; }
+    // One row so the plate stays above the horns and never covers the character.
+    const gap = (tag && h) ? 36 : 0, pw = 56 + tw + gap + nw, ph = 54, x1 = 1148, x0 = x1 - pw, y0 = 34;
+    g.beginPath(); g.roundRect(x0, y0, pw, ph, 16); g.fillStyle = "rgba(8,12,22,.78)"; g.fill();
+    g.lineWidth = 2; g.strokeStyle = "#5ce1ff"; g.shadowColor = "rgba(92,225,255,.55)"; g.shadowBlur = 16; g.stroke(); g.shadowBlur = 0;
+    let tx = x0 + 28;
+    if (tag) { g.font = "800 22px Orbitron,sans-serif"; g.lineWidth = 4; g.strokeStyle = "#080c16"; g.strokeText(tag, tx, y0 + 35); g.fillStyle = "#ffd56a"; g.fillText(tag, tx, y0 + 35); tx += tw; }
+    if (tag && h) { g.fillStyle = "rgba(255,255,255,.22)"; g.fillRect(tx + gap / 2 - 1, y0 + 13, 2, ph - 26); tx += gap; }
+    if (h) { g.font = "38px 'Lilita One',sans-serif"; g.fillStyle = "#5ce1ff"; g.fillText(h, tx, y0 + 40); }
+    g.restore();
+  }
+  // Share: opens a winner card window. The player types their X handle (kept on this device), then saves the card or opens an X post.
+  // Nothing is ever posted automatically; the player taps Post on X and sends it from X themselves.
+  const HANDLE_KEY = "bullbear_bounce_v2_xhandle";
+  let shareRun = null;
+  let sharePrevFocus = null;
+  function cleanHandle(v) { return String(v || "").replace(/^[@\s]+/, "").replace(/[^A-Za-z0-9_]/g, "").slice(0, 15); }
+  function shareOpen() { const d = document.getElementById("share-panel"); return !!(d && d.classList.contains("open")); }
+  function shareRunData() { return { score: getScore(), coins: state.coins, powerUps: state.powerUps, maxCombo: state.maxCombo, tag: runTag }; }
+  function shareText(h) { const r = shareRun; return `${h ? "@" + h + " scored" : "I scored"} ${r.score}m in BullBear Bounce! ${r.coins} coins and a x${r.maxCombo} combo. Can you beat it? @BullBearsX @solonchainx`; }
+  function shareCanvasBlob(h) { return new Promise((r) => cardCanvas({ ...shareRun, handle: h }).toBlob(r, "image/png")); }
+  function ensureSharePanel() {
+    let d = document.getElementById("share-panel");
+    if (d) return d;
+    const st = document.createElement("style");
+    st.textContent = `
+#share-panel{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:14px 12px;background:rgba(5,8,20,.72);backdrop-filter:blur(8px);z-index:14;touch-action:pan-y;overflow:auto}
+#share-panel.open{display:flex}
+#share-panel .how-card{height:auto;max-height:none;box-sizing:border-box;flex:0 1 auto}
+#share-panel .sh-body{padding:12px 16px 14px;text-align:center}
+#share-panel canvas{display:block;width:100%;height:auto;aspect-ratio:1200/630;border-radius:12px;border:1.5px solid rgba(255,213,106,.6);background:#05060d}
+#share-panel label{display:block;margin:14px 0 6px;font:800 10px Orbitron,sans-serif;letter-spacing:.14em;color:#5ce1ff;text-align:left}
+#share-panel .sh-in{display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:12px;border:1.5px solid #b67cff;background:rgba(8,12,28,.8)}
+#share-panel .sh-in span{font:800 16px Orbitron,sans-serif;color:#5ce1ff}
+#share-panel input{flex:1;min-width:0;padding:12px 0;border:0;outline:0;background:transparent;color:#f4f7ff;font:700 16px Orbitron,sans-serif}
+#share-panel .sh-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+#share-panel .sh-row .btn{min-width:0;flex:1 1 140px;font-size:13px;padding:12px 14px;margin:0}
+#share-panel .sh-row .btn-sec{flex:1 1 100px;font-size:11px;padding:11px 10px}
+#share-panel .sh-note{margin:10px 2px 0;font:500 11px/1.5 'Exo 2',sans-serif;color:rgba(244,247,255,.66)}
+`;
+    document.head.appendChild(st);
+    d = document.createElement("div");
+    d.id = "share-panel"; d.setAttribute("role", "dialog"); d.setAttribute("aria-modal", "true"); d.setAttribute("aria-labelledby", "share-title");
+    d.innerHTML = `<div class="how-card"><div class="how-top"><h2 id="share-title">YOUR WINNER CARD</h2><button class="how-close" id="share-close" type="button" aria-label="Close">X</button></div>
+<div class="sh-body"><canvas id="share-canvas" width="1200" height="630"></canvas>
+<label for="share-handle">YOUR X HANDLE</label>
+<div class="sh-in"><span>@</span><input id="share-handle" type="text" maxlength="16" placeholder="yourhandle" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text"></div>
+<div class="sh-row"><button class="btn" id="share-post" type="button">Post on X</button></div>
+<div class="sh-row"><button class="btn-sec" id="share-save" type="button">Save Card</button><button class="btn-sec" id="share-native" type="button" hidden>Share...</button></div>
+<p class="sh-note" id="share-note">Nothing is posted for you. Tap Post on X to open your own post, then add your card image to it.</p></div></div>`;
+    (lbPanel && lbPanel.parentNode || document.getElementById("overlay").parentNode).appendChild(d);
+    d.addEventListener("click", (e) => { if (e.target === d) closeShare(); });
+    document.getElementById("share-close").addEventListener("click", closeShare);
+    document.getElementById("share-handle").addEventListener("input", () => {
+      const i = document.getElementById("share-handle"), h = cleanHandle(i.value);
+      if (i.value !== h) i.value = h;
+      try { localStorage.setItem(HANDLE_KEY, h); } catch (e) {}
+      drawShareCard();
+    });
+    document.getElementById("share-save").addEventListener("click", saveShareCard);
+    document.getElementById("share-post").addEventListener("click", postShareToX);
+    document.getElementById("share-native").addEventListener("click", nativeShare);
+    d.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") closeShare(); });
+    return d;
+  }
+  function drawShareCard() {
+    const h = cleanHandle(document.getElementById("share-handle").value), c = document.getElementById("share-canvas");
+    drawCard(c.getContext("2d"), { ...shareRun, handle: h });
+  }
+  function closeShare() {
+    document.getElementById("share-panel").classList.remove("open");
+    if (sharePrevFocus && sharePrevFocus.focus) sharePrevFocus.focus();
+  }
+  async function saveShareCard() {
+    const h = cleanHandle(document.getElementById("share-handle").value), blob = await shareCanvasBlob(h);
+    if (!blob) return;
+    const a = document.createElement("a"), href = URL.createObjectURL(blob);
+    a.href = href; a.download = "BullBear-Bounce-winner-card.png"; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 1500);
+    document.getElementById("share-note").textContent = "Card saved. Add it to your post.";
+  }
+  function postShareToX() {
+    const h = cleanHandle(document.getElementById("share-handle").value), note = document.getElementById("share-note");
+    const intent = "https://x.com/intent/post?text=" + encodeURIComponent(shareText(h)) + "&url=" + encodeURIComponent(SHARE_URL);
+    const a = document.createElement("a"); a.href = intent; a.target = "_blank"; a.rel = "noopener noreferrer"; document.body.appendChild(a); a.click(); a.remove();
+    // Best effort: put the card image on the clipboard so it can be pasted into the post. Nothing is sent anywhere.
     try {
-      blob = await new Promise((r) => cardCanvas({ score }).toBlob(r, "image/png"));
-      if (blob) file = new File([blob], "BullBear-Bounce-score.png", { type: "image/png" });
-    } catch (e) { blob = null; file = null; }
-    if (file && navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ title: "BullBear Bounce", text, url: SHARE_URL, files: [file] });
-        return;
-      } catch (e) {
-        if (e && e.name === "AbortError") return;
-      }
-    }
-    if (blob) {
-      const a = document.createElement("a"), href = URL.createObjectURL(blob);
-      a.href = href; a.download = "BullBear-Bounce-score.png"; document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(href), 1500);
-      const b = document.getElementById("btn-share");
-      if (b) { const prev = b.dataset.label || b.textContent; b.dataset.label = prev; b.textContent = "Saved"; setTimeout(() => { b.textContent = prev; }, 1800); }
-    }
-    const intent = `https://x.com/intent/post?text=${encodeURIComponent(text + "\n" + SHARE_URL)}`;
-    window.open(intent, "_blank", "noopener,width=550,height=420");
+      if (navigator.clipboard && window.ClipboardItem) {
+        navigator.clipboard.write([new ClipboardItem({ "image/png": shareCanvasBlob(h) })])
+          .then(() => { note.textContent = "Card copied. Paste it into your post (or tap Save Card and attach it)."; })
+          .catch(() => { note.textContent = "Tap Save Card, then attach the image to your post."; });
+      } else note.textContent = "Tap Save Card, then attach the image to your post.";
+    } catch (e) { note.textContent = "Tap Save Card, then attach the image to your post."; }
+  }
+  async function nativeShare() {
+    const h = cleanHandle(document.getElementById("share-handle").value), blob = await shareCanvasBlob(h);
+    if (!blob) return;
+    const file = new File([blob], "BullBear-Bounce-winner-card.png", { type: "image/png" });
+    try { await navigator.share({ title: "BullBear Bounce", text: shareText(h), url: SHARE_URL, files: [file] }); } catch (e) {}
+  }
+  async function shareScore() {
+    shareRun = shareRunData();
+    const d = ensureSharePanel();
+    sharePrevFocus = document.activeElement;
+    const inp = document.getElementById("share-handle"); let saved = "";
+    try { saved = localStorage.getItem(HANDLE_KEY) || ""; } catch (e) {}
+    inp.value = cleanHandle(saved);
+    document.getElementById("share-note").textContent = "Nothing is posted for you. Tap Post on X to open your own post, then add your card image to it.";
+    const probe = new File([""], "x.png", { type: "image/png" });
+    document.getElementById("share-native").hidden = !(navigator.share && navigator.canShare && navigator.canShare({ files: [probe] }));
+    d.classList.add("open"); drawShareCard();
+    try { await Promise.all([document.fonts.load("800 22px Orbitron"), document.fonts.load("900 112px Orbitron"), document.fonts.load("38px 'Lilita One'")]); drawShareCard(); } catch (e) {}
+    document.getElementById("share-close").focus();
   }
   const btnLb = document.getElementById("btn-lb");
   const btnShare = document.getElementById("btn-share");
