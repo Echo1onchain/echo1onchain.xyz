@@ -2469,7 +2469,7 @@ function mtState(r, m){ // {k:'live'|'up'|'closed'|'calc', end} or null
   const s = matchStart(r, m); if (s == null) return null;
   const n = Date.now(), dec = mtDecided(r, m);
   if (n >= s + SCH_DAY) return { k: dec ? 'closed' : 'calc' }; // timer ended: calculating until a winner is set in bracket.json
-  if (dec && n >= s) return { k: 'closed' };
+  if (dec && (n >= s || r === 'third')) return { k: 'closed' }; // 3rd place decided early (a finalist quit): closed, not "Starts in"
   if (n >= s) return { k: 'live', end: s + SCH_DAY };
   return { k: 'up', end: s };
 }
