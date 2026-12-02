@@ -1145,6 +1145,13 @@ html,body{background:#05040a}
 #world .cdown.e8wait .cdL{letter-spacing:.2em;padding-left:.2em}
 #lbSeed[hidden]{display:none!important}
 #world .cdown .cdN em.cdRum{font-size:50px;letter-spacing:.06em;padding-left:.06em;line-height:1.1}
+/* Championship countdown (Echo1, Dec 2): 19H 14M 05S in the same gold digits, NEXT UP tag over the Championship date */
+#world .cdown.chcd .cdL{letter-spacing:.2em;padding-left:.2em}
+#world .cdown.chcd .cdN{gap:18px}
+#world .cdown.chcd .cdN em{font-size:54px}
+#world .cdown.chcd .cdN em u{font-size:.46em;text-decoration:none;margin-left:.08em;letter-spacing:.04em}
+#world .chNx{position:absolute;transform:translate(-50%,-100%);z-index:3;pointer-events:none;white-space:nowrap;padding:7px 16px 7px 18px;border-radius:999px;font:800 17px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.26em;text-transform:uppercase;color:#1a1200;background:linear-gradient(180deg,#ffe36a,#fed700);box-shadow:0 0 12px rgba(254,215,0,.45)}
+#world .rdate .chNx{position:static;transform:none;margin-bottom:6px}
 
 /* ===== calculating (timer ended, no official winner yet) and waiting slots ===== */
 .slot.calc .im,.slot.calc .nm{opacity:.42;filter:grayscale(.82) saturate(.25)}
@@ -1885,7 +1892,7 @@ function layout(N){
   const h = W + Math.round(W * .26) + 6;
   const fp = 4, fl = 15, C = G4 ? Math.round(W * 1.12) : 0, C0 = G4 ? 2 * C : W; // group frame padding / label band; 2x2 cell size; first column width
   const sg = 6, mg = G4 ? 2 * fp + fl + Math.round(W * .32) : Math.round(W * .38) + 6, cg = Math.round(W * .5) + 24, pad = 40;
-  const SCH = schedOn(N, G4); let top = 70 + (SCH ? 48 : 0); // room for the schedule dates
+  const SCH = schedOn(N, G4); let top = 70 + (SCH ? 48 : 0) + (SCH && chWaiting() ? 38 : 0); // room for the schedule dates (+ room for the NEXT UP pill over the Championship date, Echo1 Dec 2)
   const Wf = Math.round(W * 1.5), hf = Wf + Math.round(Wf * .2) + 8, vs = Math.max(64, Math.round(W * .95));
   const Wc = Math.max(190, Math.round(W * 2.8)), hc = Wc + Math.round(Wc * .17) + 12;
   const slots = []; for (let r = 0; r <= R; r++) slots.push(new Array(rlenOf(N, r)));
@@ -2004,7 +2011,7 @@ function layout(N){
     for (const lb of labels){ if (typeof lb.r !== 'number' || lb.r > R - 2) continue;
       const left = lb.x < cS + cW / 2, key = lb.t === 'Battle Royale' ? 'Battle Royale ' + (left ? 'L' : 'R') : lb.t;
       if (SCHED[key]) dates.push({ x: lb.x, y: top - 56, w: lb.w, lines: SCHED[key], r: lb.r, left, key }); }
-    dates.push({ x: cS + cW / 2, y: top - 56, w: 240, lines: SCHED['Championship'], center: 1, r: R - 1 });
+    dates.push({ x: cS + cW / 2, y: top - 56, w: 240, lines: SCHED['Championship'], center: 1, r: R - 1, key: 'Championship' });
   }
   if (third) labels.push({ x: third.label.x, y: third.label.y, t: '3rd Place Match', w: cW, r: 'third' });
   const edges = [];
@@ -2301,9 +2308,10 @@ function renderBracket(){
     d.style.left = dt.x + 'px'; d.style.top = dt.y + 'px'; d.style.width = dt.w + 'px';
     if (dt.key === 'Sweet 16' && Date.now() < Date.UTC(2026, 10, 24, 13, 0, 0)){ const u = document.createElement('span'); u.className = 'upNx'; u.textContent = 'Up Next'; d.appendChild(u); }
     if (dt.key === 'Final 4' && Date.now() >= e8LastClose() && Date.now() < f4Start()){ const u = document.createElement('span'); u.className = 'upNx'; u.textContent = 'Up Next'; d.appendChild(u); }
+    if (dt.key === 'Championship' && chWaiting()){ const u = document.createElement('span'); u.className = 'chNx'; u.textContent = 'Next Up'; d.appendChild(u); } // same pill, above the date
     const [day, ...rest] = dt.lines, sp = day.indexOf(' '); const w = document.createElement('span'); w.className = 'dw'; w.textContent = day.slice(0, sp) + ' '; const a = document.createElement('span'); a.className = 'dd'; a.textContent = day.slice(sp + 1); d.append(w, a);
     for (const t of rest){ const s = document.createElement('span'); s.className = 'dn'; s.textContent = t; d.appendChild(s); }
-    if (typeof dt.r === 'number' && roundWaiting(dt.r, dt.left)){ d.classList.add('wait'); const s = document.createElement('span'); s.className = 'dwai'; s.textContent = 'Waiting for winner'; d.appendChild(s); }
+    if (typeof dt.r === 'number' && roundWaiting(dt.r, dt.left)){ d.classList.add('wait'); if (!(dt.key === 'Championship' && chWaiting())){ const s = document.createElement('span'); s.className = 'dwai'; s.textContent = 'Waiting for winner'; d.appendChild(s); } } // Echo1, Dec 2: no WAITING FOR WINNER under the Championship date while the countdown runs
     frag.appendChild(d); }
   const cur = curRound();
   for (const lb of L.labels){ const d = document.createElement('div'); d.className = 'rlabel ' + (labelOn(lb, cur, L) ? 'on' : 'off'); d.style.left = lb.x + 'px'; d.style.top = lb.y + 'px'; d.style.width = lb.w + 'px'; d.textContent = lb.t; frag.appendChild(d); }
@@ -2341,7 +2349,7 @@ function renderBracket(){
   }
   if (L.podium) frag.appendChild(podiumEl(L.podium));
   liveFx(w, frag, L, R, LG); mtFx(frag, L, R); f4cdFx(frag, L, R); pkFx(frag); calcFx(frag, L, R);
-  w.appendChild(frag); fitLabels(w);
+  w.appendChild(frag); fitLabels(w); cdTick(true); // fill the countdown right away after a re-render (no empty second)
   $('invite').hidden = T.entries.length > 0;
   w.style.opacity = T.entries.length ? '1' : '.35';
   anim = null;
@@ -2369,9 +2377,26 @@ function f4Start(){
   const s = (T && T.rounds) ? matchStart(3, 0) : null;
   return s != null ? s : Date.UTC(2026, 11, 1, 14, 0, 0);
 }
+/* Championship (Echo1, Dec 2): after Final 4 match 2 closes, count down to Thu 12/3 9:00 AM ET = 14:00 UTC (fixed moment, same in every timezone). Shows NOW LIVE at zero. */
+const CH_START = Date.UTC(2026, 11, 3, 14, 0, 0);
+function f4LastClose(){
+  const s = (T && T.rounds) ? matchStart(3, 1) : null;
+  return (s != null ? s : Date.UTC(2026, 11, 1, 17, 0, 0)) + SCH_DAY;
+}
+function chWaiting(){ const now = Date.now(); return now >= f4LastClose() && now < CH_START; }
 function cdTick(force){
   const n = document.querySelector('#world .cdown .cdN'); if (!n) return;
-  const now = Date.now(), waitingE8 = now >= s16LastClose() && now < E8_START, waitingF4 = now >= e8LastClose() && now < f4Start();
+  const now = Date.now();
+  if (now >= f4LastClose() && now < CH_START + SCH_DAY){
+    const cd = n.parentElement, lab = cd.querySelector('.cdL'); cd.classList.remove('e8wait'); cd.classList.add('chcd');
+    if (now >= CH_START){ if (force || n.dataset.k !== 'L'){ n.dataset.k = 'L'; cd.classList.add('done'); cd.setAttribute('role', 'status'); cd.setAttribute('aria-label', 'Now live');
+      document.querySelectorAll('#world .chNx').forEach(x => x.remove()); n.innerHTML = '<b><em class="cdRum">NOW LIVE</em></b>'; } return; }
+    const t = Math.max(0, Math.ceil((CH_START - now) / 1000)), p = v => String(v).padStart(2, '0'), h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), sec = t % 60;
+    const key = 'C' + p(h) + p(m) + p(sec); if (!force && n.dataset.k === key) return; n.dataset.k = key;
+    cd.classList.remove('done'); cd.setAttribute('role', 'timer'); cd.setAttribute('aria-label', 'Championship starts in'); if (lab) lab.textContent = 'Championship starts in';
+    n.innerHTML = [[p(h), 'H'], [p(m), 'M'], [p(sec), 'S']].map(([v, u]) => `<b><em>${v}<u>${u}</u></em></b>`).join(''); return;
+  }
+  const waitingE8 = now >= s16LastClose() && now < E8_START, waitingF4 = now >= e8LastClose() && now < f4Start();
   const waiting = waitingE8 || waitingF4;
   const end = now < CD_END ? CD_END : waitingE8 ? E8_START : waitingF4 ? f4Start() : 0;
   let s = end ? Math.max(0, Math.floor((end - now) / 1000)) : 0;
