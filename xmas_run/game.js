@@ -28,7 +28,7 @@ let frozen=false;
 let best=Math.max(0,Number(store.get(BEST_KEY,'0'))||0),lastRun=null,paused=false;
 let s,p,objects=[],floats=[],bolts=[],particles=[],warp=null,countdown=0,bannerTimer=0;
 let spawnClock=0,portalClock=0,powerClock=0,powerIndex=0,worldScroll=0,gameClock=0;
-let roadRows=[],pausedBeforePanel=false,previousFocus=null;
+let roadRows=[],pausedBeforePanel=false,previousFocus=null,runTag='';
 const audio={ctx:null,music:null,old:null,muted:store.get(MUTE_KEY,'0')==='1',track:clamp(parseInt(store.get(TRACK_KEY,'2'))||0,0,2),started:false,fade:0};
 const TRACKS=[{title:'BullBear Run',src:'assets/bullbear_run_music.mp3'},{title:'BullBear to the Moon',src:'assets/bullbear_to_the_moon.mp3'},{title:'Merry BullBear Christmas',src:'assets/merry_bullbear_christmas.mp3'}];
 let BEATS={};
@@ -633,7 +633,7 @@ function gameOver(){
   if(mode!=='playing')return;mode='gameover';const score=Math.floor(s.score),isNew=score>best;
   if(isNew){best=score;store.set(BEST_KEY,String(best));}
   const entry={score,distance:Math.floor(s.distance),coins:s.coins,level:s.level,t:Date.now()};lastRun=entry.t;
-  const top=loadTop();top.push(entry);top.sort((a,b)=>b.score-a.score||b.distance-a.distance);store.set(TOP_KEY,JSON.stringify(top.slice(0,10)));
+  const top=loadTop();top.push(entry);top.sort((a,b)=>b.score-a.score||b.distance-a.distance);store.set(TOP_KEY,JSON.stringify(top.slice(0,10)));runTag=isNew?'NEW BEST':(top.slice(0,10).some(r=>r.t===entry.t)?'TOP 10':'');
   $('overlay').className='';$('hud').classList.remove('show');['ov-title','ov-tag','btn-how','start-actions','ov-controls','count-num'].forEach(id=>hide(id));
   ['char-wrap','go-title','go-score','go-sub','go-stats','go-actions','btn-play'].forEach(id=>hide(id,false));
   setHero('fail');$('go-score').textContent=score;$('go-sub').textContent=`${Math.floor(s.distance)}m · LEVEL ${s.level} · ${s.coins} COINS`;
@@ -684,21 +684,95 @@ function drawCard(g,score){
   {let sd=11;const rn=()=>(sd=(sd*16807)%2147483647)/2147483647;g.save();for(let i=0;i<120;i++){const x=rn()*1200,y=rn()*630,r=1+rn()*rn()*4;g.globalAlpha=.35+rn()*.5;g.fillStyle='#fff';g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();}g.restore();}
   if(score){label('SCORE',78,258,24,'#8ff0b4');g.font="900 112px Orbitron,sans-serif";g.lineWidth=9;g.strokeStyle='#080c16';g.strokeText(String(score.score),72,374);g.fillStyle='#ffd56a';g.shadowColor='rgba(255,213,106,.45)';g.shadowBlur=22;g.fillText(String(score.score),72,374);g.shadowBlur=0;
     label(`${score.distance}m   ·   ${score.coins} COINS   ·   COMBO x${score.combo}`,78,428,24,'#f4f7ff');
-    drawBrandStrip(g,72,458,650);label('REMASTERED BY GALACTIC GAME LABZ',78,594,18,'#ffd84a');return;}
+    drawBrandStrip(g,72,458,650);label('REMASTERED BY GALACTIC GAME LABZ',78,594,18,'#ffd84a');drawWinnerPlate(g,score.handle,score.tag);return;}
   else{label('DASH THROUGH THE SNOW, STACK THE SOLANA',78,250,24,'#6ee39a');if(images.coin){for(let i=0;i<5;i++)g.drawImage(images.coin,78+i*86,300,70,70);}
     label('3 LANES  ·  SOLONCHAIN PORTAL  ·  BEAR ZAP',78,440,22,'#f4f7ff');}
   label('REMASTERED BY GALACTIC GAME LABZ',78,560,18,'#ffd84a');
 }
+// Result plate (top right of the card): a NEW BEST or TOP 10 tag only when the run earns it, plus the player's X handle when one is set.
+// With neither a tag nor a handle nothing is drawn. Brand cyan and gold.
+function drawWinnerPlate(g,handle,tag){
+  const h=handle?'@'+handle:'';if(!h&&!tag)return;g.save();g.textAlign='right';g.lineJoin='round';
+  g.font="800 22px Orbitron,sans-serif";const tw=tag?g.measureText(tag).width:0;
+  let nw=0;if(h){g.font="38px 'Lilita One',sans-serif";nw=g.measureText(h).width;}
+  const pw=Math.max(tw+60,nw+56),ph=(h&&tag)?104:(h?66:54),x1=1148,x0=x1-pw,y0=34;
+  g.beginPath();g.roundRect(x0,y0,pw,ph,16);g.fillStyle='rgba(8,12,22,.78)';g.fill();g.lineWidth=2;g.strokeStyle='#22e4f5';g.shadowColor='rgba(34,228,245,.55)';g.shadowBlur=16;g.stroke();g.shadowBlur=0;
+  if(tag){g.font="800 22px Orbitron,sans-serif";g.lineWidth=4;g.strokeStyle='#080c16';g.strokeText(tag,x1-28,y0+36);g.fillStyle='#ffc93c';g.fillText(tag,x1-28,y0+36);}
+  if(h){g.font="38px 'Lilita One',sans-serif";g.fillStyle='#22e4f5';g.fillText(h,x1-28,tag?y0+86:y0+46);}
+  g.restore();
+}
+// Share: opens a winner card window. The player types their X handle (kept on this device), then saves the card or opens an X post.
+// Nothing is ever posted automatically; the player taps Post on X and sends it from X themselves.
+const HANDLE_KEY='bullbear_xmas_run_xhandle';
+let shareRun=null,shareBlobUrl=null;
+function cleanHandle(v){return String(v||'').replace(/^[@\s]+/,'').replace(/[^A-Za-z0-9_]/g,'').slice(0,15);}
+function shareRunData(){return {score:Math.floor(s.score),distance:Math.floor(s.distance),coins:s.coins,combo:s.maxCombo,tag:runTag};}
+function shareText(h){const r=shareRun;return `${h?'@'+h+' scored':'I scored'} ${r.score} in BullBear Christmas Run! ${r.distance}m and ${r.coins} Solana coins. Can you beat it? @BullBearsX @solonchainx`;}
+function shareCanvasBlob(h){const c=document.createElement('canvas');c.width=1200;c.height=630;drawCard(c.getContext('2d'),{...shareRun,handle:h});return new Promise(r=>c.toBlob(r,'image/png'));}
+function ensureSharePanel(){
+  if($('share-panel'))return $('share-panel');
+  const st=document.createElement('style');st.textContent=`
+#share-panel{position:absolute;inset:0;display:none;align-items:center;justify-content:center;padding:14px 12px;background:rgba(5,8,20,.72);backdrop-filter:blur(8px);z-index:14;touch-action:pan-y;overflow:auto}
+#share-panel.open{display:flex}
+#share-panel .sh-card{width:100%;max-width:420px;box-sizing:border-box;padding:16px 16px 14px;border-radius:20px;background:linear-gradient(180deg,#14182e 0%,#080b1a 100%);border:1.5px solid #22e4f5;box-shadow:0 0 28px rgba(34,228,245,.28),0 14px 40px rgba(0,0,0,.55);font-family:Orbitron,sans-serif;color:#f4f7ff;text-align:center}
+#share-panel .sh-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+#share-panel h2{margin:0;font-size:15px;letter-spacing:.16em;color:#ffc93c;font-weight:800}
+#share-panel .sh-x{appearance:none;cursor:pointer;width:32px;height:32px;border-radius:50%;border:1.5px solid #ff2d9b;background:rgba(8,12,28,.7);color:#f4f7ff;font:800 13px Orbitron,sans-serif}
+#share-panel canvas{display:block;width:100%;height:auto;aspect-ratio:1200/630;border-radius:12px;border:1.5px solid rgba(255,201,60,.6);background:#05060d}
+#share-panel label{display:block;margin:14px 0 6px;font-size:10px;letter-spacing:.14em;font-weight:800;color:#22e4f5;text-align:left}
+#share-panel .sh-in{display:flex;align-items:center;gap:6px;padding:0 12px;border-radius:12px;border:1.5px solid #b67cff;background:rgba(8,12,28,.8)}
+#share-panel .sh-in span{font:800 16px Orbitron,sans-serif;color:#22e4f5}
+#share-panel input{flex:1;min-width:0;padding:12px 0;border:0;outline:0;background:transparent;color:#f4f7ff;font:700 16px Orbitron,sans-serif}
+#share-panel .sh-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+#share-panel .sh-row .btn{min-width:0;flex:1 1 140px;font-size:13px;padding:12px 14px;margin:0}
+#share-panel .sh-row .btn-sec{flex:1 1 100px;font-size:11px;padding:11px 10px}
+#share-panel .sh-note{margin:10px 2px 0;font:500 11px/1.5 'Exo 2',sans-serif;color:rgba(244,247,255,.66)}
+`;document.head.appendChild(st);
+  const d=document.createElement('div');d.id='share-panel';d.setAttribute('role','dialog');d.setAttribute('aria-modal','true');d.setAttribute('aria-labelledby','share-title');
+  d.innerHTML=`<div class="sh-card"><div class="sh-top"><h2 id="share-title">YOUR WINNER CARD</h2><button class="sh-x" id="share-close" type="button" aria-label="Close">X</button></div>
+<canvas id="share-canvas" width="1200" height="630"></canvas>
+<label for="share-handle">YOUR X HANDLE</label>
+<div class="sh-in"><span>@</span><input id="share-handle" type="text" maxlength="16" placeholder="yourhandle" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text"></div>
+<div class="sh-row"><button class="btn" id="share-post" type="button">Post on X</button></div>
+<div class="sh-row"><button class="btn-sec" id="share-save" type="button">Save Card</button><button class="btn-sec" id="share-native" type="button" hidden>Share...</button></div>
+<p class="sh-note" id="share-note">Nothing is posted for you. Tap Post on X to open your own post, then add your card image to it.</p></div>`;
+  ($('lb-panel')?.parentNode||$('overlay').parentNode).appendChild(d);
+  d.addEventListener('click',e=>{if(e.target===d)closeShare();});
+  $('share-close').addEventListener('click',closeShare);
+  $('share-handle').addEventListener('input',()=>{const i=$('share-handle'),h=cleanHandle(i.value);if(i.value!==h)i.value=h;store.set(HANDLE_KEY,h);drawShareCard();});
+  $('share-save').addEventListener('click',saveShareCard);
+  $('share-post').addEventListener('click',postShareToX);
+  $('share-native').addEventListener('click',nativeShare);
+  d.addEventListener('keydown',e=>{e.stopPropagation();if(e.key==='Escape')closeShare();});
+  return d;
+}
+function drawShareCard(){const h=cleanHandle($('share-handle').value),c=$('share-canvas'),g=c.getContext('2d');drawCard(g,{...shareRun,handle:h});}
+function closeShare(){$('share-panel').classList.remove('open');previousFocus?.focus?.();}
+async function saveShareCard(){
+  const h=cleanHandle($('share-handle').value),blob=await shareCanvasBlob(h);if(!blob)return;
+  const a=document.createElement('a'),href=URL.createObjectURL(blob);a.href=href;a.download='BullBear-Christmas-Run-winner-card.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),1500);
+  $('share-note').textContent='Card saved. Add it to your post.';
+}
+function postShareToX(){
+  const h=cleanHandle($('share-handle').value),url=location.protocol==='https:'?location.href.split(/[?#]/)[0]:'';
+  const intent='https://x.com/intent/post?text='+encodeURIComponent(shareText(h))+(url?'&url='+encodeURIComponent(url):'');
+  const a=document.createElement('a');a.href=intent;a.target='_blank';a.rel='noopener noreferrer';document.body.appendChild(a);a.click();a.remove();
+  // Best effort: put the card image on the clipboard so it can be pasted into the post. Nothing is sent anywhere.
+  try{if(navigator.clipboard&&window.ClipboardItem){navigator.clipboard.write([new ClipboardItem({'image/png':shareCanvasBlob(h)})]).then(()=>{$('share-note').textContent='Card copied. Paste it into your post (or tap Save Card and attach it).';}).catch(()=>{$('share-note').textContent='Tap Save Card, then attach the image to your post.';});}else $('share-note').textContent='Tap Save Card, then attach the image to your post.';}catch(_){$('share-note').textContent='Tap Save Card, then attach the image to your post.';}
+}
+async function nativeShare(){
+  const h=cleanHandle($('share-handle').value),blob=await shareCanvasBlob(h);if(!blob)return;
+  const file=new File([blob],'BullBear-Christmas-Run-winner-card.png',{type:'image/png'}),url=location.protocol==='https:'?location.href.split(/[?#]/)[0]:undefined;
+  try{await navigator.share({title:'BullBear Christmas Run',text:shareText(h),...(url?{url}:{}),files:[file]});}catch(_){}
+}
 async function shareScore(){
-  // Native share sheet with a score card, or a local PNG download. Never posts anything by itself.
-  const text=`I scored ${Math.floor(s.score)} in BullBear Christmas Run. ${Math.floor(s.distance)}m and ${s.coins} Solana coins. Can you beat it?`;
-  const c=document.createElement('canvas');c.width=1200;c.height=630;drawCard(c.getContext('2d'),{score:Math.floor(s.score),distance:Math.floor(s.distance),coins:s.coins,combo:s.maxCombo});
-  const blob=await new Promise(r=>c.toBlob(r,'image/png'));if(!blob)return;
-  const file=new File([blob],'BullBear-Christmas-Run-score.png',{type:'image/png'});
-  const url=location.protocol==='https:'?location.href.split(/[?#]/)[0]:undefined;
-  if(navigator.share&&navigator.canShare?.({files:[file]})){try{await navigator.share({title:'BullBear Christmas Run',text,...(url?{url}:{}),files:[file]});return;}catch(e){if(e.name==='AbortError')return;}}
-  const a=document.createElement('a'),href=URL.createObjectURL(blob);a.href=href;a.download=file.name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),1500);
-  $('btn-share').textContent='Saved';setTimeout(()=>$('btn-share').textContent='Share',1800);
+  shareRun=shareRunData();const d=ensureSharePanel();previousFocus=document.activeElement;
+  const inp=$('share-handle');inp.value=cleanHandle(store.get(HANDLE_KEY,''));
+  $('share-note').textContent='Nothing is posted for you. Tap Post on X to open your own post, then add your card image to it.';
+  const probe=new File([''],'x.png',{type:'image/png'});$('share-native').hidden=!(navigator.share&&navigator.canShare?.({files:[probe]}));
+  d.classList.add('open');drawShareCard();
+  try{await Promise.all([document.fonts.load("800 22px Orbitron"),document.fonts.load("900 112px Orbitron"),document.fonts.load("38px 'Lilita One'")]);drawShareCard();}catch(_){}
+  $('share-close').focus();
 }
 // ------------ input ------------
 $('btn-play').addEventListener('click',begin);$('btn-how').addEventListener('click',()=>openPanel('how'));
