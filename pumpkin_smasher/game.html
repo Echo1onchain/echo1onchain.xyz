@@ -451,7 +451,7 @@ const SPR={};(function(){for(const k in SPR_SRC){const im=new Image();im.src=SPR
   Promise.all(Object.values(SPR).map(im=>im.decode?im.decode().catch(()=>{}):Promise.resolve())).then(()=>{try{drawIcons()}catch(e){}})})();
 const TK_BOSSES=['pirate','king','vampire','rocker','coolguy','bandana','farmer','pilgrim','headband','cranberry'];
 const SPR_PIE=['pie_pumpkin','pie_cherry','pie_pecan'],SPR_GOURD=['gourd_yellow','gourd_cream','gourd_bicolor'],SPR_PUMP=['pumpkin_back','pumpkin_mid','pumpkin_front'];
-let SPR_ROW=2;// which row's pumpkin art to use (set by drawPumpkin, HUD icons use the front row art)
+let SPR_ROW=2,SPR_EQ=false;// which row's pumpkin art to use (set by drawPumpkin, HUD icons use the front row art)
 function sprOk(k){const im=SPR[k];return im&&im.complete&&im.naturalWidth>0}
 // footprint of the old drawn item in units of (w,hh) around its anchor: [left,right,top,bottom]
 const SPR_BOX={norm:[-0.62,0.62,-0.704,0.482],pie:[-0.545,0.545,-0.438,0.393],gourd:[-0.38,0.38,-0.59,0.495],turkey:[-0.6,0.6,-0.66,0.863],ghost:[-0.56,0.52,-0.654,0.4],bomb:[-0.35,0.38,-0.825,0.444],candy:[-0.292,0.279,-0.501,0.552],battery:[-0.349,0.349,-0.52,0.571],boss:[-0.62,0.62,-0.704,0.482]};
@@ -463,8 +463,8 @@ function sprDraw(k,box,cx,cy,w,hh){const r=sprRect(k,box,w,hh);g.drawImage(SPR[k
 function pumpKey(type){return type==='gold'?'pumpkin_gold':type==='clock'?'clock':type==='bomb'?'cranberry':type==='ghost'?'gravy':SPR_PUMP[Math.max(0,Math.min(2,SPR_ROW))]}
 function pumpkinShape(cx,cy,w,hh,type,seed,face,flick){if(type==='boss')return drawBossTk(cx,cy,w,hh,4,false,0);const k=pumpKey(type);if(!sprOk(k))return pumpkinShape_old(cx,cy,w,hh,type,seed,face,flick);
   sprDraw(k,type==='bomb'?SPR_BOX.bomb:type==='ghost'?SPR_BOX.ghost:SPR_BOX.norm,cx,cy,w,hh)}
-function drawPie(cx,cy,w,hh,seed){const k=SPR_PIE[PIES.indexOf(pieOf(seed))]||SPR_PIE[0];if(!sprOk(k))return drawPie_old(cx,cy,w,hh,seed);sprDraw(k,SPR_BOX.pie,cx,cy,w,hh)}
-function drawGourd(cx,cy,w,hh,seed){const k=SPR_GOURD[GOURDS.indexOf(gourdOf(seed))]||SPR_GOURD[0];if(!sprOk(k))return drawGourd_old(cx,cy,w,hh,seed);sprDraw(k,SPR_BOX.gourd,cx,cy,w,hh)}
+function drawPie(cx,cy,w,hh,seed){const k=SPR_PIE[PIES.indexOf(pieOf(seed))]||SPR_PIE[0];if(!sprOk(k))return drawPie_old(cx,cy,w,hh,seed);sprDraw(k,SPR_EQ?SPR_BOX.norm:SPR_BOX.pie,cx,cy,w,hh)}
+function drawGourd(cx,cy,w,hh,seed){const k=SPR_GOURD[GOURDS.indexOf(gourdOf(seed))]||SPR_GOURD[0];if(!sprOk(k))return drawGourd_old(cx,cy,w,hh,seed);sprDraw(k,SPR_EQ?SPR_BOX.norm:SPR_BOX.gourd,cx,cy,w,hh)}
 function drawTurkey(cx,cy,w,hh,seed){if(!sprOk('turkey'))return drawTurkey_old(cx,cy,w,hh,seed);sprDraw('turkey',SPR_BOX.turkey,cx,cy,w,hh)}
 function drawGravy(cx,cy,w,hh,seed){if(!sprOk('gravy'))return drawGravy_old(cx,cy,w,hh,seed);sprDraw('gravy',SPR_BOX.ghost,cx,cy,w,hh)}
 function drawCranberry(cx,cy,w,hh){if(!sprOk('cranberry'))return drawCranberry_old(cx,cy,w,hh);sprDraw('cranberry',SPR_BOX.bomb,cx,cy,w,hh)}
@@ -482,8 +482,8 @@ function drawBossKO(h){const K=G.bossKO;if(!K)return;const p={h:4,type:'boss',t:
 // sprite split: the item breaks into two halves of its own image along a jagged crack
 function sprKeyOf(p){if(p.gourd)return SPR_GOURD[GOURDS.indexOf(gourdOf(p.seed))]||null;if(p.type==='pie')return SPR_PIE[PIES.indexOf(pieOf(p.seed))]||null;
   return {norm:SPR_PUMP[Math.max(0,Math.min(2,holes[p.h]?holes[p.h].r:2))],gold:'pumpkin_gold',clock:'clock',bomb:'cranberry',candy:'corn',battery:'battery'}[p.type]||null}
-function sprHalves(p,h,cx,cy){const k=sprKeyOf(p);if(!k||!sprOk(k))return false;const w=h.rx*1.65,hh=h.rx*1.3,u=(p.type==='candy'||p.type==='battery')?[hh*1.05,hh*1.05]:[w,hh];
-  const box=p.gourd?SPR_BOX.gourd:p.type==='pie'?SPR_BOX.pie:p.type==='bomb'?SPR_BOX.bomb:p.type==='candy'?SPR_BOX.candy:p.type==='battery'?SPR_BOX.battery:SPR_BOX.norm;
+function sprHalves(p,h,cx,cy){const k=sprKeyOf(p);if(!k||!sprOk(k))return false;const prx=(p.type==='norm'||p.type==='gold'||p.type==='pie')&&holes[6]?holes[6].rx:h.rx,w=prx*1.65,hh=prx*1.3,u=(p.type==='candy'||p.type==='battery')?[hh*1.05,hh*1.05]:[w,hh];
+  const box=p.gourd||p.type==='pie'?SPR_BOX.norm:p.type==='bomb'?SPR_BOX.bomb:p.type==='candy'?SPR_BOX.candy:p.type==='battery'?SPR_BOX.battery:SPR_BOX.norm;
   if(p.type==='battery'){u[0]=u[1]=hh}const r=sprRect(k,box,u[0],u[1]);const R=h.rx,top=h.y-hh*0.42;// item anchor before it broke
   for(const f of [-1,1])fxPush({kind:'half',spr:k,r,x:h.x+f*R*0.06,y:top,vx:f*R*(3.5+Math.random()*2.5),vy:-R*(6+Math.random()*2.5),size:R,life:0.95,rot:0,vr:f*(3+Math.random()*2.5),side:f,sd:Math.random()*6});
   return true}
@@ -1202,20 +1202,20 @@ function drawCorn_old(cx,cy,s){g.save();g.translate(cx,cy);g.rotate(-0.3);
   g.fillStyle='#7f9a36';for(const d of[-1,1]){g.beginPath();g.moveTo(0,s*0.58);g.quadraticCurveTo(d*s*0.3,s*0.3,d*s*0.22,-s*0.05);g.quadraticCurveTo(d*s*0.05,s*0.25,0,s*0.58);g.fill()}
   g.restore();
   g.font=`900 ${s*0.32}px ${FF}`;g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=s*0.09;g.strokeStyle='rgba(40,16,0,.85)';g.strokeText('2×',cx,cy+s*0.14);g.fillStyle='#fff6d0';g.fillText('2×',cx,cy+s*0.14)}
-function drawPumpkin(p,h){const boss=p.type==='boss';const sc=boss?1.45:1;const w=h.rx*1.65*sc,hh=h.rx*1.3*sc;let rise;const rt=boss?0.5:0.15;
+function drawPumpkin(p,h){const boss=p.type==='boss';const sc=boss?1.45:1;const prx=(!boss&&(p.type==='norm'||p.type==='gold'||p.type==='pie')&&holes[6])?holes[6].rx:h.rx;const w=prx*1.65*sc,hh=prx*1.3*sc;let rise;const rt=boss?0.5:0.15;
   if(p.smashed)rise=1;else if(p.t<rt)rise=p.t/rt;else if(p.t>p.up)rise=Math.max(0,1-(p.t-p.up)/0.3);else rise=1;
   rise=rise<1?1-Math.pow(1-rise,3):1;const squash=p.smashed&&G.bot.swing>0.05?0.85:1;const bob=p.type==='ghost'?Math.sin(T*3+p.seed)*hh*0.06:0;
   const cy=h.y-hh*0.42*rise+hh*(1-rise)*0.7+bob;
   g.save();g.beginPath();g.rect(h.x-w*1.2,h.y-hh*2.5,w*2.4,hh*2.5+h.ry*0.3);g.clip();
   const glowCol={gold:'rgba(255,210,60,.38)',ghost:'rgba(150,210,255,.4)',bomb:'rgba(255,50,70,.34)',boss:'rgba(255,90,30,.45)',candy:'rgba(255,210,70,.4)',pie:'rgba(255,214,150,.32)',turkey:'rgba(255,140,60,.3)',clock:'rgba(120,230,255,.45)',battery:'rgba(34,228,245,.45)'}[p.type]||'rgba(255,122,26,.25)';
   const gl=g.createRadialGradient(h.x,cy,0,h.x,cy,w);gl.addColorStop(0,glowCol);gl.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gl;g.fillRect(h.x-w,cy-w,w*2,w*2);
-  SPR_ROW=h.r;g.translate(h.x,cy);g.rotate(p.lean+Math.sin(T*4+p.seed)*0.04);g.scale(1/squash*(p.smashed?1.05:1),squash);
+  SPR_ROW=h.r;SPR_EQ=true;g.translate(h.x,cy);g.rotate(p.lean+Math.sin(T*4+p.seed)*0.04);g.scale(1/squash*(p.smashed?1.05:1),squash);
   if(p.type==='candy')drawCorn(0,0,hh*1.05);else if(p.type==='battery')drawBattery(0,0,hh);
   else if(p.gourd)drawGourd(0,0,w,hh,p.seed);
   else if(p.type==='pie')drawPie(0,0,w,hh,p.seed);else if(p.type==='turkey')drawTurkey(0,0,w,hh,p.seed);else if(p.type==='ghost')drawGravy(0,0,w,hh,p.seed);else if(p.type==='bomb')drawCranberry(0,0,w,hh);
   else if(boss){const shk=p.hit?Math.sin(T*90)*w*0.03:0;g.translate(shk,0);drawBossTk(0,0,w,hh,p.tk||0,p.dz>0||!!p.ko,p.hit||0)}
   else pumpkinShape(0,0,w,hh,p.type,p.seed,true,0.6+0.4*Math.sin(T*17+p.seed*3)*Math.sin(T*7));
-  g.restore();SPR_ROW=2;
+  g.restore();SPR_ROW=2;SPR_EQ=false;
   if(!p.smashed&&MAIN.has(p.type)&&p.t>p.up*0.65&&p.t<p.up){const k=(p.t-p.up*0.65)/(p.up*0.35);g.strokeStyle=`rgba(255,77,109,${0.5+0.5*Math.sin(T*30)})`;g.lineWidth=3;g.beginPath();g.arc(h.x,cy,w*0.62,-Math.PI/2,-Math.PI/2+(1-k)*Math.PI*2);g.stroke()}}
 function drawHammerHead(x,y,ang,s){const im=skinImgs[skinIdx];g.save();g.translate(x,y);g.rotate(ang-Math.PI/2);
   if(im&&im.complete&&im.naturalWidth){const hgt=s*im.naturalHeight/im.naturalWidth;g.shadowColor="rgba(0,0,0,.6)";g.shadowBlur=s*0.08;g.drawImage(im,-s/2,-hgt*0.04,s,hgt)}
