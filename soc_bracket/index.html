@@ -2401,10 +2401,10 @@ function cdTick(force){
   const end = now < CD_END ? CD_END : waitingE8 ? E8_START : waitingF4 ? f4Start() : 0;
   let s = end ? Math.max(0, Math.floor((end - now) / 1000)) : 0;
   const cd = n.parentElement, lab = cd.querySelector('.cdL');
-  if (!s){ if (force || n.dataset.k !== 'R'){ n.dataset.k = 'R'; cd.classList.add('done'); cd.classList.remove('e8wait'); cd.setAttribute('role', 'status'); cd.setAttribute('aria-label', "Let's rumble");
+  if (!s){ if (force || n.dataset.k !== 'R'){ n.dataset.k = 'R'; cd.classList.add('done'); cd.classList.remove('e8wait'); cd.setAttribute('role', 'status'); cd.setAttribute('aria-label', "Final results");
     if (lab) lab.textContent = 'Starts in';
     document.querySelectorAll('#world .rdate .upNx').forEach(x => x.remove());
-    n.innerHTML = '<b><em class="cdRum">LET\u2019S RUMBLE</em></b>'; } return; } // countdown reached zero: LET'S RUMBLE while matches are live (and again when Elite 8 or Final 4 starts)
+    n.innerHTML = '<b><em class="cdRum">FINAL RESULTS</em></b>'; } return; } // countdown reached zero: LET'S RUMBLE while matches are live (and again when Elite 8 or Final 4 starts)
   const d = Math.floor(s / 86400); s %= 86400; const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), sec = s % 60, p = v => String(v).padStart(2, '0');
   const segs = (d ? [[p(d), d === 1 ? 'Day' : 'Days']] : []).concat([[p(h), 'Hrs'], [p(m), 'Min'], [p(sec), 'Sec']]);
   const key = (waitingE8 ? 'E' : waitingF4 ? 'F' : '') + segs.map(x => x[0]).join(':'); if (!force && n.dataset.k === key) return; n.dataset.k = key;
