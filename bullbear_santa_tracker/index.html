@@ -365,7 +365,7 @@ const saveMine=()=>{try{localStorage.setItem('bb-added',JSON.stringify(mineIds))
 const place=id=>{const p=PL.get(id);if(!p)return null;if(p.b)return BASE.find(c=>c.id==p.b);return p.c??={id,city:p.n,reg:p.cc?PL.get(p.cc).n:'New stop',lat:p.la,lon:p.lo,tz:p.tz,v:vec(p.la,p.lo),x1:1,pv:(SH[id]||[]).map(toV),q:QS[(p.n.length+id.charCodeAt(1))%4]}};
 function rebuild(){if(!ready)return;const ids=[...new Set([...shared,...mineIds])].sort();EXTRA=ids.map(place).filter(c=>c&&c.x1);ver++;yr=0;plan(now());if(sel&&!S.includes(sel)){sel=null;$('card').hidden=true}opts();
  if(!me.value){try{me.value=localStorage.getItem('bb-place')||''}catch{}if(me.selectedIndex<0)me.value=''}ans();
- $('new').innerHTML=EXTRA.map(c=>`<span>${esc(full(c))}${shared.includes(c.id)?'':' (only you see this)'}<button type="button" data-x="${c.id}" aria-label="Remove ${esc(full(c))}">×</button></span>`).join('');tick();draw()}
+ $('new').innerHTML=EXTRA.filter(c=>!shared.includes(c.id)).map(c=>`<span>${esc(full(c))} (only you see this)<button type="button" data-x="${c.id}" aria-label="Remove ${esc(full(c))}">×</button></span>`).join('');tick();draw()}
 const lands=c=>{const u=Date.now();plan(u);return mine.format(sch.find(e=>e.s===c).t)};
 $('ac').onchange=()=>{const cc=$('ac').value,a=[...PL].filter(([,p])=>p.cc==cc&&cc);$('as').innerHTML='<option value="">Whole country</option>'+a.map(([i,p])=>`<option value="${i}">${esc(p.n)}</option>`).join('');$('as').disabled=!a.length};
 $('af').onsubmit=async e=>{e.preventDefault();const id=$('as').value||$('ac').value,m=$('msg');$('copy').hidden=true;if(!id){m.textContent='Pick a country first.';return}
